@@ -1,1 +1,9 @@
+# Ignore the folder
 .idea
+backend/vendor/
+backend/.phpunit.cache/
+
+# Ignore the file
+.env
+.env.*
+!.env.example
