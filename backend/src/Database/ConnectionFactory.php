@@ -9,7 +9,7 @@ use RuntimeException;
 
 final class ConnectionFactory
 {
-    public static function fromEnvironment(): PDO
+    public static function create(): PDO
     {
         $host = self::environmentValue('DB_HOST', 'db');
         $port = self::environmentValue('DB_PORT', '5432');

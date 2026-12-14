@@ -9,7 +9,7 @@ use App\Database\ConnectionFactory;
 header('Content-Type: application/json');
 
 try {
-    $pdo = ConnectionFactory::fromEnvironment();
+    $pdo = ConnectionFactory::create();
 
     $statement = $pdo->query('SELECT 1');
 

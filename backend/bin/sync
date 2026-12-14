@@ -3,37 +3,142 @@
 
 declare(strict_types=1);
 
+use App\Cli\ImportOutput;
+use App\Core\ImportServiceFactory;
 use App\Database\ConnectionFactory;
 use App\Database\Schema;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
-$command = $argv[1] ?? null;
+function showUsage(): void
+{
+    echo <<<'HELP'
+Usage:
+  php bin/sync create-schema
+  php bin/sync import --file <csv> [--dry-run] [--format=json|text]
 
-if ($command !== 'create-schema') {
-    fwrite(
-        STDERR,
-        "Usage: php bin/sync create-schema\n"
-    );
+Options:
+  --file       CSV file to import (required)
+  --dry-run    Preview without changing PostgreSQL data
+  --format     Output format: json or text (default: text)
+  --help       Show this help
 
-    exit(1);
+Examples:
+  php bin/sync create-schema
+  php bin/sync import --file=/app/sample/enrolments_sample.csv --dry-run
+  php bin/sync import --file=/app/sample/enrolments_sample.csv --format=json
+  php bin/sync import --file=/app/sample/enrolments_sample.csv
+
+HELP;
+}
+
+function parseOptions(array $arguments): array
+{
+    $options = [
+        'file' => null,
+        'dry-run' => false,
+        'format' => 'text',
+    ];
+
+    for ($i = 0, $count = count($arguments); $i < $count; $i++) {
+        $argument = $arguments[$i];
+
+        if ($argument === '--dry-run') {
+            $options['dry-run'] = true;
+            continue;
+        }
+
+        if ($argument === '--help') {
+            showUsage();
+            exit(0);
+        }
+
+        if ($argument === '--file') {
+            $options['file'] = $arguments[++$i] ?? null;
+            continue;
+        }
+
+        if (str_starts_with($argument, '--file=')) {
+            $options['file'] = substr($argument, 7);
+            continue;
+        }
+
+        if ($argument === '--format') {
+            $options['format'] = $arguments[++$i] ?? '';
+            continue;
+        }
+
+        if (str_starts_with($argument, '--format=')) {
+            $options['format'] = substr($argument, 9);
+            continue;
+        }
+
+        throw new InvalidArgumentException(
+            "Unknown option: {$argument}"
+        );
+    }
+
+    return $options;
 }
 
 try {
-    $pdo = ConnectionFactory::fromEnvironment();
+    $command = $argv[1] ?? null;
 
-    Schema::create($pdo);
+    if ($command === 'create-schema') {
+        $pdo = ConnectionFactory::create();
+        Schema::create($pdo);
 
-    fwrite(STDOUT, "Database schema created successfully.\n");
+        fwrite(STDOUT, "Database schema created successfully.\n");
+        exit(0);
+    }
 
-    exit(0);
+    if ($command !== 'import') {
+        showUsage();
+        exit($command === null ? 1 : 2);
+    }
+
+    $options = parseOptions(array_slice($argv, 2));
+
+    if (
+        !is_string($options['file'])
+        || trim($options['file']) === ''
+    ) {
+        throw new InvalidArgumentException(
+            'The --file option is required.'
+        );
+    }
+
+    if (!in_array($options['format'], ['json', 'text'], true)) {
+        throw new InvalidArgumentException(
+            'The --format option must be json or text.'
+        );
+    }
+
+    $filePath = realpath($options['file']);
+
+    if ($filePath === false || !is_file($filePath) || !is_readable($filePath)) {
+        throw new InvalidArgumentException(
+            'The CSV file does not exist or is not readable.'
+        );
+    }
+
+    $pdo = ConnectionFactory::create();
+    $service = ImportServiceFactory::create();
+    $output = new ImportOutput();
+
+    $results = $options['dry-run']
+        ? $service->preview($pdo, $filePath)
+        : $service->import($pdo, $filePath);
+
+    if ($options['format'] === 'json') {
+        $output->writeJson($results);
+    } else {
+        $output->writeText($results);
+    }
 } catch (Throwable $exception) {
     fwrite(
         STDERR,
-        sprintf(
-            "Schema creation failed: %s\n",
-            $exception->getMessage()
-        )
+        'Error: ' . $exception->getMessage() . PHP_EOL
     );
 
     exit(1);
