@@ -83,6 +83,95 @@ final class PreviewStore
     }
 
     /**
+     * Store CSV content received through an MCP request.
+     *
+     * @return array{
+     *     token: string,
+     *     path: string,
+     *     expires_at: string,
+     *     sha256: string
+     * }
+     */
+    public function storeCsvContent(string $csvContent): array
+    {
+        if ($csvContent === '') {
+            throw new RuntimeException('The CSV content is empty.');
+        }
+
+        if (!is_dir($this->storageDirectory)) {
+            if (
+                !mkdir($this->storageDirectory, 0700, true)
+                && !is_dir($this->storageDirectory)
+            ) {
+                throw new RuntimeException(
+                    'Unable to create preview storage directory.'
+                );
+            }
+        }
+
+        $token = bin2hex(random_bytes(32));
+        $csvPath = $this->csvPath($token);
+        $temporaryPath = $csvPath . '.tmp';
+
+        try {
+            $written = file_put_contents(
+                $temporaryPath,
+                $csvContent,
+                LOCK_EX
+            );
+
+            if ($written !== strlen($csvContent)) {
+                throw new RuntimeException(
+                    'Unable to write MCP CSV content.'
+                );
+            }
+
+            if (!rename($temporaryPath, $csvPath)) {
+                throw new RuntimeException(
+                    'Unable to store MCP CSV content.'
+                );
+            }
+
+            $hash = hash_file('sha256', $csvPath);
+
+            if ($hash === false) {
+                throw new RuntimeException(
+                    'Unable to calculate CSV file hash.'
+                );
+            }
+
+            $expiresAt = new \DateTimeImmutable(
+                '+' . $this->lifetimeSeconds . ' seconds',
+                new \DateTimeZone('UTC')
+            );
+
+            $metadata = [
+                'created_at' => gmdate('c'),
+                'expires_at' => $expiresAt->format(DATE_ATOM),
+                'sha256' => $hash,
+                'status' => 'pending',
+            ];
+
+            $this->writeMetadata($token, $metadata);
+
+            return [
+                'token' => $token,
+                'path' => $csvPath,
+                'expires_at' => $expiresAt->format(DATE_ATOM),
+                'sha256' => $hash,
+            ];
+        } catch (\Throwable $exception) {
+            $this->delete($token);
+
+            if (is_file($temporaryPath)) {
+                unlink($temporaryPath);
+            }
+
+            throw $exception;
+        }
+    }
+
+    /**
      * Claim a preview for exclusive application.
      *
      * The caller MUST release the returned lock in a finally block.
@@ -215,6 +304,7 @@ final class PreviewStore
 
         foreach ([
                      $this->csvPath($token),
+                     $this->csvPath($token) . '.tmp',
                      $this->metadataPath($token),
                      $this->metadataPath($token) . '.tmp',
                  ] as $path) {

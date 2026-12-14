@@ -4,11 +4,19 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
+use App\Core\ImportServiceFactory;
+use App\Database\ConnectionFactory;
+use App\Http\PreviewStore;
 use Mcp\Server\Server;
 use Mcp\Server\Transport\StdioTransport;
 
+$previewStore = new PreviewStore(
+    dirname(__DIR__) . '/storage/previews'
+);
+
 $server = Server::builder()
     ->setServerInfo('Enrolment Sync', '1.0.0')
+
     ->addTool(
         handler: static function (): string {
             return 'Enrolment Sync MCP server is running.';
@@ -16,6 +24,98 @@ $server = Server::builder()
         name: 'health_check',
         description: 'Check whether the Enrolment Sync MCP server is running.'
     )
+
+    ->addTool(
+        handler: static function (string $csv_content) use ($previewStore): string {
+            if (trim($csv_content) === '') {
+                throw new InvalidArgumentException(
+                    'CSV content cannot be empty.'
+                );
+            }
+
+            $stored = null;
+
+            try {
+                $stored = $previewStore->storeCsvContent($csv_content);
+                $pdo = ConnectionFactory::create();
+
+                $service = ImportServiceFactory::create();
+
+                $results = $service->preview(
+                    $pdo,
+                    $stored['path']
+                );
+
+                $rows = [];
+                $actionCounts = [
+                    'create' => 0,
+                    'update' => 0,
+                    'unchanged' => 0,
+                    'skip' => 0,
+                    'conflict' => 0,
+                ];
+
+                $totalRows = 0;
+                $previewLimit = 100;
+
+                foreach ($results as $result) {
+                    $totalRows++;
+
+                    $actionCounts[$result->action] =
+                        ($actionCounts[$result->action] ?? 0) + 1;
+
+                    if (count($rows) < $previewLimit) {
+                        $rows[] = [
+                            'line' => $result->inFileResult->validation->line,
+                            'action' => $result->action,
+                            'reason' => $result->reason,
+                            'message' => $result->message,
+                        ];
+                    }
+                }
+
+                return json_encode([
+                    'token' => $stored['token'],
+                    'expires_at' => $stored['expires_at'],
+                    'total_rows' => $totalRows,
+                    'action_counts' => $actionCounts,
+                    'preview_rows' => $rows,
+                    'truncated' => $totalRows > $previewLimit,
+                ], JSON_THROW_ON_ERROR);
+
+            } catch (\Throwable $exception) {
+                if ($stored !== null) {
+                    $previewStore->delete($stored['token']);
+                }
+
+                fwrite(
+                    STDERR,
+                    sprintf(
+                        "preview_import failed: %s in %s:%d\n%s\n",
+                        $exception->getMessage(),
+                        $exception->getFile(),
+                        $exception->getLine(),
+                        $exception->getTraceAsString()
+                    )
+                );
+
+                throw $exception;
+            }
+        },
+        name: 'preview_import',
+        description: 'Preview an enrolment CSV file. Validates rows and compares them with the database without applying changes. Returns a preview token that can be used with apply_import.',
+        inputSchema: [
+            'type' => 'object',
+            'properties' => [
+                'csv_content' => [
+                    'type' => 'string',
+                    'description' => 'Complete CSV file content, including the header row.',
+                ],
+            ],
+            'required' => ['csv_content'],
+        ]
+    )
+
     ->build();
 
 exit($server->run(new StdioTransport()));
