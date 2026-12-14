@@ -186,6 +186,13 @@ final class PreviewStore
     {
         $this->validateToken($token);
 
+        if (!is_file($this->metadataPath($token))) {
+            throw new PreviewException(
+                'Preview token was not found.',
+                404
+            );
+        }
+
         $lockPath = $this->lockPath($token);
         $lock = fopen($lockPath, 'c');
 
