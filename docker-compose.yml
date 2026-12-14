@@ -37,11 +37,18 @@ services:
     command: ["php", "-S", "0.0.0.0:8080", "-t", "public", "public/index.php"]
 
   web:
-    image: node:22
+    build:
+      context: ./web
+      dockerfile: Dockerfile
     working_dir: /app/web
+    command: npm run dev
+    ports:
+      - "5173:5173"
     volumes:
-      - ./:/app
-    command: ["node", "-v"]
+      - ./web:/app/web
+      - /app/web/node_modules
+    depends_on:
+      - api
 
 volumes:
   dbdata:
