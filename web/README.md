@@ -1,75 +1,67 @@
-# React + TypeScript + Vite
+# Enrolment Sync web UI
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + TypeScript frontend for the enrolment import workflow:
 
-Currently, two official plugins are available:
+`Upload CSV → Preview → Review classifications → Apply → Results / rejects.csv`
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+The UI talks to the PHP HTTP API and never contains import business rules. All
+validation, diffing and application happen in the shared backend import core.
 
-## React Compiler
+## Requirements
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Node.js 22+
+- The HTTP API running on port `8080` (or another URL you configure below)
 
-## Expanding the ESLint configuration
+## Development
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+From the repository root, Docker Compose starts the database, API and web UI:
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+docker compose up
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Then open <http://localhost:5173>.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+To run only the frontend locally:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+cd web
+npm install
+npm run dev
 ```
+
+The Vite dev server proxies `/api` to `http://localhost:8080` by default.
+
+## Configuration
+
+Copy `.env.example` to `.env` if you need to change the defaults:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `VITE_API_BASE_URL` | `/api` | Browser-facing API base URL. |
+| `VITE_API_PROXY_TARGET` | `http://localhost:8080` | Vite dev-server proxy target for `/api`. Docker Compose sets this to `http://api:8080`. |
+
+For a production build, set `VITE_API_BASE_URL` to the API origin before
+running `npm run build`.
+
+## Scripts
+
+```powershell
+npm run dev      # Start the Vite dev server
+npm run build    # Type-check and build for production
+npm run lint     # Run ESLint
+npm run preview  # Preview the production build
+```
+
+## Features
+
+- Drag-and-drop or browse for a CSV file.
+- Preview every row with action and reason classifications.
+- Counts for create, update, unchanged, skip and conflict rows.
+- Filter by action, reason or free-text search.
+- Client-side pagination with configurable page size.
+- Explicit confirmation before applying an import.
+- Apply summary, row results and `rejects.csv` download.
+- Loading, empty and error states, including CSV data-row numbers.
+- API health indicator.
+- Responsive light/dark interface.
