@@ -1,4 +1,4 @@
 # Ignore the folder
-backend/vendor/
-backend/storage/previews/
-backend/.phpunit.cache/
+vendor/
+/storage/previews/
+/.phpunit.cache/
