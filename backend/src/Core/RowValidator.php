@@ -109,6 +109,7 @@ final class RowValidator
         }
 
         return new ValidationResult(
+            line: $row->line,
             enrolment: new ValidatedEnrolment(
                 line: $row->line,
                 email: $email,
