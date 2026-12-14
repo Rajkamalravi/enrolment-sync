@@ -1,8 +1,5 @@
 # Ignore the folder
 .idea
-backend/vendor/
-backend/storage/previews/
-backend/.phpunit.cache/
 
 # Ignore the file
 .env
