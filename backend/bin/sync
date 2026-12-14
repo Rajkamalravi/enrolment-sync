@@ -1,0 +1,40 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use App\Database\ConnectionFactory;
+use App\Database\Schema;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+$command = $argv[1] ?? null;
+
+if ($command !== 'create-schema') {
+    fwrite(
+        STDERR,
+        "Usage: php bin/sync create-schema\n"
+    );
+
+    exit(1);
+}
+
+try {
+    $pdo = ConnectionFactory::fromEnvironment();
+
+    Schema::create($pdo);
+
+    fwrite(STDOUT, "Database schema created successfully.\n");
+
+    exit(0);
+} catch (Throwable $exception) {
+    fwrite(
+        STDERR,
+        sprintf(
+            "Schema creation failed: %s\n",
+            $exception->getMessage()
+        )
+    );
+
+    exit(1);
+}

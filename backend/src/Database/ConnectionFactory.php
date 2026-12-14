@@ -28,7 +28,7 @@ final class ConnectionFactory
             $database
         );
 
-        return new PDO(
+        $pdo = new PDO(
             $dsn,
             $username,
             $password,
@@ -38,6 +38,10 @@ final class ConnectionFactory
                 PDO::ATTR_EMULATE_PREPARES => false,
             ]
         );
+
+        $pdo->exec("SET TIME ZONE 'UTC'");
+
+        return $pdo;
     }
 
     private static function environmentValue(
