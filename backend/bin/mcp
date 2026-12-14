@@ -9,6 +9,8 @@ use App\Database\ConnectionFactory;
 use App\Http\PreviewStore;
 use Mcp\Server\Server;
 use Mcp\Server\Transport\StdioTransport;
+use App\Http\PreviewException;
+use Mcp\Server\Exception\ToolCallException;
 
 $previewStore = new PreviewStore(
     dirname(__DIR__) . '/storage/previews'
@@ -113,6 +115,97 @@ $server = Server::builder()
                 ],
             ],
             'required' => ['csv_content'],
+        ]
+    )
+
+    ->addTool(
+        handler: static function (string $token) use ($previewStore): string {
+            $lock = null;
+
+            try {
+                $claimed = $previewStore->claim($token);
+                $lock = $claimed['lock'];
+
+                $pdo = ConnectionFactory::create();
+                $service = ImportServiceFactory::create();
+                $results = $service->import($pdo, $claimed['path']);
+
+                $actionCounts = [
+                    'create' => 0,
+                    'update' => 0,
+                    'unchanged' => 0,
+                    'skip' => 0,
+                    'conflict' => 0,
+                ];
+
+                $rows = [];
+                $totalRows = 0;
+                $resultLimit = 100;
+
+                foreach ($results as $result) {
+                    $totalRows++;
+
+                    $actionCounts[$result->action] =
+                        ($actionCounts[$result->action] ?? 0) + 1;
+
+                    if (count($rows) < $resultLimit) {
+                        $rows[] = [
+                            'line' => $result->inFileResult->validation->line,
+                            'action' => $result->action,
+                            'reason' => $result->reason,
+                            'message' => $result->message,
+                        ];
+                    }
+                }
+
+                $previewStore->markApplied($token, $lock);
+
+                return json_encode([
+                    'success' => true,
+                    'token' => $token,
+                    'total_rows' => $totalRows,
+                    'action_counts' => $actionCounts,
+                    'result_rows' => $rows,
+                    'truncated' => $totalRows > $resultLimit,
+                ], JSON_THROW_ON_ERROR);
+
+            } catch (PreviewException $exception) {
+                throw new ToolCallException(
+                    sprintf(
+                        'Preview error (%d): %s',
+                        $exception->statusCode,
+                        $exception->getMessage()
+                    )
+                );
+
+            } catch (\Throwable $exception) {
+                fwrite(STDERR, sprintf(
+                    "apply_import failed: %s in %s:%d\n%s\n",
+                    $exception->getMessage(),
+                    $exception->getFile(),
+                    $exception->getLine(),
+                    $exception->getTraceAsString()
+                ));
+
+                throw $exception;
+
+            } finally {
+                if (is_resource($lock)) {
+                    $previewStore->release($lock);
+                }
+            }
+        },
+        name: 'apply_import',
+        description: 'Apply an enrolment CSV import using a valid, unexpired preview token returned by preview_import. A token can only be applied once.',
+        inputSchema: [
+            'type' => 'object',
+            'properties' => [
+                'token' => [
+                    'type' => 'string',
+                    'description' => 'The preview token returned by preview_import.',
+                ],
+            ],
+            'required' => ['token'],
         ]
     )
 
