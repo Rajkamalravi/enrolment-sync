@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+use Mcp\Server\Server;
+use Mcp\Server\Transport\StdioTransport;
+
+$server = Server::builder()
+    ->setServerInfo('Enrolment Sync', '1.0.0')
+    ->addTool(
+        handler: static function (): string {
+            return 'Enrolment Sync MCP server is running.';
+        },
+        name: 'health_check',
+        description: 'Check whether the Enrolment Sync MCP server is running.'
+    )
+    ->build();
+
+exit($server->run(new StdioTransport()));
