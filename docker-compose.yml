@@ -34,7 +34,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    command: ["php", "-S", "0.0.0.0:8080", "-t", "public"]
+    command: ["php", "-S", "0.0.0.0:8080", "-t", "public", "public/index.php"]
 
   web:
     image: node:22

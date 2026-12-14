@@ -2,33 +2,86 @@
 
 declare(strict_types=1);
 
+use App\Core\CsvException;
+use App\Database\ConnectionFactory;
+use App\Http\ImportController;
+use App\Http\JsonResponse;
+use App\Http\PreviewException;
+use App\Http\PreviewStore;
+
 require dirname(__DIR__) . '/vendor/autoload.php';
 
-use App\Database\ConnectionFactory;
-
-header('Content-Type: application/json');
+header('Cache-Control: no-store');
 
 try {
-    $pdo = ConnectionFactory::create();
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 
-    $statement = $pdo->query('SELECT 1');
+    if ($method === 'GET' && $path === '/api/health') {
+        $pdo = ConnectionFactory::create();
+        $pdo->query('SELECT 1');
 
-    $statement->fetchColumn();
+        JsonResponse::send([
+            'status' => 'ok',
+            'database' => 'connected',
+        ]);
 
-    http_response_code(200);
+        return;
+    }
 
-    echo json_encode([
-        'status' => 'ok',
-        'application' => 'Enrolment Sync',
-        'database' => 'connected',
-    ], JSON_THROW_ON_ERROR);
+    $previewStore = new PreviewStore(
+        dirname(__DIR__) . '/storage/previews'
+    );
+
+    $controller = new ImportController($previewStore);
+
+    if ($method === 'POST' && $path === '/api/imports/preview') {
+        $pdo = ConnectionFactory::create();
+
+        $controller->preview(
+            $pdo,
+            $_FILES['file'] ?? []
+        );
+
+        return;
+    }
+
+    if (
+        $method === 'POST'
+        && is_string($path)
+        && preg_match(
+            '#\A/api/imports/([a-f0-9]{64})/apply\z#',
+            $path,
+            $matches
+        ) === 1
+    ) {
+        $pdo = ConnectionFactory::create();
+
+        $controller->apply(
+            $pdo,
+            $matches[1]
+        );
+
+        return;
+    }
+
+    JsonResponse::send([
+        'error' => 'Endpoint not found.',
+    ], 404);
+} catch (PreviewException $exception) {
+    JsonResponse::send([
+        'error' => $exception->getMessage(),
+    ], $exception->statusCode);
+} catch (CsvException $exception) {
+    JsonResponse::send([
+        'error' => 'Invalid CSV file.',
+        'message' => $exception->getMessage(),
+        'line' => $exception->csvLine,
+    ], 422);
 } catch (Throwable $exception) {
-    error_log($exception->getMessage());
+    error_log($exception->__toString());
 
-    http_response_code(503);
-
-    echo json_encode([
-        'status' => 'error',
-        'message' => 'Service temporarily unavailable.',
-    ], JSON_THROW_ON_ERROR);
+    JsonResponse::send([
+        'error' => 'An internal server error occurred.',
+    ], 500);
 }
