@@ -7,6 +7,7 @@ namespace App\Core;
 use App\DTO\CsvRow;
 use App\DTO\ValidatedEnrolment;
 use App\DTO\ValidationResult;
+use Normalizer;
 
 final class RowValidator
 {
@@ -130,6 +131,12 @@ final class RowValidator
 
     private function normalizeName(string $value): string
     {
+        $normalized = Normalizer::normalize($value, Normalizer::FORM_C);
+
+        if ($normalized !== false) {
+            $value = $normalized;
+        }
+
         $value = trim($value);
 
         $normalized = preg_replace('/\s+/u', ' ', $value);

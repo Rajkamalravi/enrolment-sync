@@ -60,6 +60,27 @@ final class RowValidatorTest extends TestCase
         );
     }
 
+    public function test_names_are_normalized_to_unicode_nfc(): void
+    {
+        $result = $this->validator->validate(
+            $this->makeRow([
+                'first_name' => "  Jose\u{0301}   Mari\u{0301}a ",
+                'last_name' => " N\u{0303}unez ",
+            ])
+        );
+
+        self::assertTrue($result->isValid());
+        self::assertNotNull($result->enrolment);
+        self::assertSame(
+            "Jos\u{00E9} Mar\u{00ED}a",
+            $result->enrolment->firstName
+        );
+        self::assertSame(
+            "\u{00D1}unez",
+            $result->enrolment->lastName
+        );
+    }
+
     public function test_invalid_email_is_rejected(): void
     {
         $result = $this->validator->validate(
