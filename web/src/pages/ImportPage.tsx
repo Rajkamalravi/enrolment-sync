@@ -22,11 +22,11 @@ import {
   type ApplyResponse,
   type RowFilters,
 } from '../types/import'
+import { validateSelectedCsvFile } from '../utils/fileValidation'
 import {
   countActions,
   downloadTextFile,
   filterRows,
-  formatBytes,
   formatDateTime,
   formatNumber,
   isRejectRow,
@@ -37,8 +37,6 @@ import {
 
 type Phase = 'idle' | 'previewing' | 'previewed' | 'applying' | 'applied'
 type ApiStatus = 'checking' | 'online' | 'offline'
-
-const MAX_FILE_BYTES = 64 * 1024 * 1024
 
 const REQUIRED_COLUMNS = [
   'email',
@@ -53,22 +51,6 @@ const REQUIRED_COLUMNS = [
 ] as const
 
 const EMPTY_ROWS: readonly ImportRow[] = []
-
-function validateSelectedFile(file: File): string | null {
-  if (!file.name.toLowerCase().endsWith('.csv')) {
-    return 'Please choose a file with a .csv extension.'
-  }
-
-  if (file.size === 0) {
-    return 'The selected CSV file is empty.'
-  }
-
-  if (file.size > MAX_FILE_BYTES) {
-    return `The selected file is larger than ${formatBytes(MAX_FILE_BYTES)}.`
-  }
-
-  return null
-}
 
 function BrandMark() {
   return (
@@ -195,7 +177,7 @@ export function ImportPage() {
   }
 
   function handleFileSelected(selectedFile: File) {
-    const validationError = validateSelectedFile(selectedFile)
+    const validationError = validateSelectedCsvFile(selectedFile)
 
     if (validationError !== null) {
       setError(new ApiError(validationError))

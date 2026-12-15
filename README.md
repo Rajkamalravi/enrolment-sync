@@ -239,6 +239,8 @@ npm run build
   currently being applied. Upload the CSV again to get a new preview.
 - **CSV returns 422**: the response includes a data-row number. Fix the header
   or record shape and try again.
+- **Upload returns 400**: the file must have CSV content and be non-empty;
+  confirm the content type is CSV rather than PDF, image or binary data.
 - **Database connection fails**: confirm the `db` service is healthy and the
   `DB_*` variables match the Compose service.
 - **API exits with `vendor/autoload.php` missing**: dependency auto-install was

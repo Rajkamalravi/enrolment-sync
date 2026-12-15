@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http;
 
+use App\Core\CsvFileTypeValidator;
 use App\Core\ImportServiceFactory;
 use App\Core\RejectsCsv;
 use PDO;
@@ -51,6 +52,14 @@ final class ImportController
         if (($upload['size'] ?? 0) <= 0) {
             JsonResponse::send(
                 ['error' => 'The uploaded CSV file is empty.'],
+                400
+            );
+            return;
+        }
+
+        if (!(new CsvFileTypeValidator())->isValid($upload['tmp_name'])) {
+            JsonResponse::send(
+                ['error' => 'The uploaded file must be a CSV file.'],
                 400
             );
             return;

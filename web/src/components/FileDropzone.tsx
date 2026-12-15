@@ -101,7 +101,7 @@ export function FileDropzone({
         ref={inputRef}
         className="dropzone__input"
         type="file"
-        accept=".csv,text/csv"
+        accept=".csv,text/csv,application/csv,application/vnd.ms-excel,text/plain"
         disabled={disabled}
         onChange={(event) => {
           const selectedFile = event.target.files?.item(0)
