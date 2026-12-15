@@ -1,0 +1,7 @@
+.git
+.gitignore
+vendor
+.phpunit.cache
+storage/previews
+.env
+*.log

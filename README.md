@@ -22,10 +22,12 @@ enrolment-sync/
 ├── backend/        PHP import core, CLI, HTTP API, MCP server and tests
 ├── web/            React + TypeScript UI
 ├── docs/           Coding conventions
-├── sample/         Example SIS export
 ├── docker-compose.yml
 └── README.md
 ```
+
+Sample exports live in [`backend/sample/`](backend/sample/), which is mounted into
+the API container at `/app/sample`.
 
 ## Prerequisites
 
@@ -39,8 +41,12 @@ From the repository root:
 
 ```powershell
 docker compose up --build
-docker compose exec api php bin/sync create-schema
 ```
+
+That is the only setup step. On first start the API container detects the
+missing `backend/vendor/` directory, runs `composer install` from the locked
+dependency set, creates the database schema, and then starts the HTTP server.
+The web container installs its npm dependencies during the image build.
 
 Then open <http://localhost:5173>.
 
@@ -56,12 +62,48 @@ Expected response:
 {"status":"ok","database":"connected"}
 ```
 
+If you ever need to install the PHP dependencies without starting the API:
+
+```powershell
+docker compose run --rm api composer install
+```
+
 ### Load the sample data
 
 ```powershell
 docker compose exec api php bin/sync import --file=/app/sample/enrolments_sample.csv --dry-run
 docker compose exec api php bin/sync import --file=/app/sample/enrolments_sample.csv
 ```
+
+### Verify a clean clone
+
+Run this in a scratch directory to confirm a fresh checkout needs no host-side
+PHP, Composer or npm setup. Stop any existing copy of the stack first if it
+already uses ports 8080, 5173 or 5432.
+
+```powershell
+git clone https://github.com/Rajkamalravi/enrolment-sync.git enrolment-sync-verify
+Set-Location enrolment-sync-verify
+Copy-Item .env.example .env
+
+docker compose up --build --detach
+
+# Wait until the API reports a working database connection.
+do {
+    Start-Sleep -Seconds 2
+    try { $health = Invoke-RestMethod http://localhost:8080/api/health } catch { $health = $null }
+} until ($health.status -eq 'ok')
+
+$health
+curl.exe -fsS http://localhost:5173/ | Out-Null
+docker compose exec api php bin/sync import --file=/app/sample/enrolments_sample.csv --dry-run
+
+docker compose down --volumes
+```
+
+Each command must succeed without any manual install or schema step. If the
+health check never becomes `ok`, inspect the first start with
+`docker compose logs api`.
 
 ## Web UI
 
@@ -123,13 +165,26 @@ Database settings are read from environment variables:
 
 | Variable | Default |
 |---|---|
-| `DB_HOST` | `db` in Compose |
+| `DB_HOST` | `db` |
 | `DB_PORT` | `5432` |
 | `DB_NAME` | `sync` |
 | `DB_USER` | `sync` |
 | `DB_PASSWORD` | `sync` |
 
-Copy `.env.example` to `.env` to override them for Docker Compose.
+Copy `.env.example` to `.env` to override them for Docker Compose. Compose
+passes each value through to the API container.
+
+API startup behaviour can also be overridden:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `SYNC_INSTALL_DEPENDENCIES` | `1` | Run `composer install` when `vendor/` is missing |
+| `SYNC_CREATE_SCHEMA` | `1` | Ensure the database schema exists before starting |
+
+Set either to `0` to manage dependencies or migrations yourself.
+
+Host ports default to `8080` (API), `5173` (web) and `5432` (PostgreSQL) and can
+be overridden with `API_PORT`, `WEB_PORT` and `DB_PORT_HOST`.
 
 Frontend settings live in `web/.env`:
 
@@ -150,7 +205,14 @@ Backend:
 
 ```powershell
 cd backend
+composer install
 composer test
+```
+
+Or inside the running stack, where dependencies are already installed:
+
+```powershell
+docker compose exec api composer test
 ```
 
 Frontend:
@@ -176,9 +238,11 @@ npm run build
   or record shape and try again.
 - **Database connection fails**: confirm the `db` service is healthy and the
   `DB_*` variables match the Compose service.
+- **API exits with `vendor/autoload.php` missing**: dependency auto-install was
+  disabled. Run `docker compose run --rm api composer install` and start again.
 
 ## Documentation
 
-- [`DECISIONS.md`](backend/DECISIONS.md) — design decisions and trade-offs
+- [`docs/DECISIONS.md`](backend/DECISIONS.md) — design decisions and trade-offs
 - [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) — coding conventions
 - [`web/README.md`](web/README.md) — frontend setup

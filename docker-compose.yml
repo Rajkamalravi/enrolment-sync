@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:-sync}
       POSTGRES_DB: ${DB_NAME:-sync}
     ports:
-      - "5432:5432"
+      - "${DB_PORT_HOST:-5432}:5432"
     volumes:
       - dbdata:/var/lib/postgresql/data
     healthcheck:
@@ -24,16 +24,24 @@ services:
       - ./backend:/app
     environment:
       APP_ENV: development
-      DB_HOST: db
-      DB_PORT: 5432
+      DB_HOST: ${DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-5432}
       DB_USER: ${DB_USER:-sync}
       DB_PASSWORD: ${DB_PASSWORD:-sync}
       DB_NAME: ${DB_NAME:-sync}
+      SYNC_INSTALL_DEPENDENCIES: ${SYNC_INSTALL_DEPENDENCIES:-1}
+      SYNC_CREATE_SCHEMA: ${SYNC_CREATE_SCHEMA:-1}
     ports:
-      - "8080:8080"
+      - "${API_PORT:-8080}:8080"
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'exit(@file_get_contents(\"http://127.0.0.1:8080/api/health\") === false ? 1 : 0);'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
     command:
       - php
       - -d
@@ -58,12 +66,13 @@ services:
       VITE_API_BASE_URL: /api
       VITE_API_PROXY_TARGET: http://api:8080
     ports:
-      - "5173:5173"
+      - "${WEB_PORT:-5173}:5173"
     volumes:
       - ./web:/app/web
       - /app/web/node_modules
     depends_on:
-      - api
+      api:
+        condition: service_healthy
 
 volumes:
   dbdata:
