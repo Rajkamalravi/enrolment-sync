@@ -243,6 +243,7 @@ npm run build
 
 ## Documentation
 
-- [`docs/DECISIONS.md`](backend/DECISIONS.md) — design decisions and trade-offs
+- [`docs/DECISIONS.md`](docs/DECISIONS.md) — design decisions and trade-offs
+- [`docs/AI_USAGE.md`](docs/AI_USAGE.md) — AI usage and prompts
 - [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) — coding conventions
 - [`web/README.md`](web/README.md) — frontend setup
