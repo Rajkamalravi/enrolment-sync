@@ -26,6 +26,7 @@ export interface ImportRow {
   action: string
   reason: string
   message: string
+  source: Record<string, string>
 }
 
 export interface PreviewResponse {

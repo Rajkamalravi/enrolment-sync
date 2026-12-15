@@ -151,10 +151,13 @@ Diagnostics are written to stderr so JSON output stays machine-readable.
 | `GET` | `/api/health` | Database connectivity check |
 | `POST` | `/api/imports/preview` | Upload a CSV (`file` multipart field) and preview it |
 | `POST` | `/api/imports/{token}/apply` | Apply a preview using its token |
+| `GET` | `/api/imports/{token}/rejects` | Download rejected rows as CSV |
 
 Preview responses contain `token`, `expires_at` and `rows` with `line`,
-`action`, `reason` and `message`. Apply responses contain `token`, `status` and
-the same rows.
+`action`, `reason`, `message` and the original `source` row values. Apply
+responses contain `token`, `status` and the same rows. The rejects endpoint
+returns a CSV with `line,action,reason,message` followed by the original source
+row columns.
 
 Preview tokens expire after one hour and can only be applied once. Applying the
 same file again is idempotent.

@@ -17,6 +17,7 @@ export const API_BASE_URL = (
     : '/api'
 ).replace(/\/+$/, '')
 
+
 interface ApiErrorOptions {
   status?: number
   line?: number
@@ -135,6 +136,20 @@ async function request(path: string, init: RequestInit): Promise<unknown> {
   return body
 }
 
+function parseSourceRow(value: unknown): Record<string, string> {
+  if (!isRecord(value)) {
+    return {}
+  }
+
+  const source: Record<string, string> = {}
+
+  for (const [key, cell] of Object.entries(value)) {
+    source[key] = typeof cell === 'string' ? cell : String(cell ?? '')
+  }
+
+  return source
+}
+
 function parseRow(value: unknown): ImportRow {
   if (!isRecord(value)) {
     throw new ApiError('The API returned an invalid import row.')
@@ -153,6 +168,7 @@ function parseRow(value: unknown): ImportRow {
     action: value.action,
     reason: value.reason,
     message: typeof value.message === 'string' ? value.message : '',
+    source: parseSourceRow(value.source),
   }
 }
 

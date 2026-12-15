@@ -11,26 +11,47 @@ import {
 } from './importRows'
 
 const rows: ImportRow[] = [
-  { line: 1, action: 'create', reason: 'ok', message: 'New enrolment.' },
-  { line: 2, action: 'update', reason: 'ok', message: 'Existing enrolment.' },
-  { line: 3, action: 'unchanged', reason: 'ok', message: 'Already matches.' },
+  {
+    line: 1,
+    action: 'create',
+    reason: 'ok',
+    message: 'New enrolment.',
+    source: { email: 'new@example.com', first_name: 'New' },
+  },
+  {
+    line: 2,
+    action: 'update',
+    reason: 'ok',
+    message: 'Existing enrolment.',
+    source: { email: 'existing@example.com', first_name: 'Existing' },
+  },
+  {
+    line: 3,
+    action: 'unchanged',
+    reason: 'ok',
+    message: 'Already matches.',
+    source: { email: 'same@example.com', first_name: 'Same' },
+  },
   {
     line: 4,
     action: 'skip',
     reason: 'invalid_email',
     message: 'Invalid email address.',
+    source: { email: 'not-an-email', first_name: 'Bad' },
   },
   {
     line: 5,
     action: 'conflict',
     reason: 'role_conflict_in_file',
     message: 'Conflicting roles.',
+    source: { email: 'conflict@example.com', first_name: 'Conflict' },
   },
   {
     line: 6,
     action: 'skip',
     reason: 'missing_field',
     message: 'Required field "last_name" is empty.',
+    source: { email: 'missing@example.com', first_name: 'Missing' },
   },
 ]
 
@@ -38,7 +59,13 @@ describe('countActions', () => {
   it('counts every known action and ignores unknown actions', () => {
     const counts = countActions([
       ...rows,
-      { line: 7, action: 'future-action', reason: 'ok', message: '' },
+      {
+        line: 7,
+        action: 'future-action',
+        reason: 'ok',
+        message: '',
+        source: {},
+      },
     ])
 
     expect(counts).toEqual({
@@ -113,30 +140,42 @@ describe('paginateRows', () => {
 })
 
 describe('rejectsCsv', () => {
-  it('exports only skipped and conflicting rows with a BOM and CRLF', () => {
+  it('exports only skipped and conflicting rows with original source columns', () => {
     const csv = rejectsCsv(rows)
     const lines = csv.replace(/^\uFEFF/, '').split('\r\n')
 
     expect(csv.startsWith('\uFEFF')).toBe(true)
-    expect(lines[0]).toBe('line,action,reason,message')
+    expect(lines[0]).toBe(
+      'line,action,reason,message,email,first_name',
+    )
     expect(lines).toHaveLength(5)
-    expect(lines[1]).toContain('4,skip,invalid_email')
-    expect(lines[2]).toContain('5,conflict,role_conflict_in_file')
-    expect(lines[3]).toContain('6,skip,missing_field')
+    expect(lines[1]).toContain(
+      '4,skip,invalid_email,Invalid email address.,not-an-email,Bad',
+    )
+    expect(lines[2]).toContain(
+      '5,conflict,role_conflict_in_file,Conflicting roles.,conflict@example.com,Conflict',
+    )
+    expect(lines[3]).toContain(
+      '6,skip,missing_field,"Required field ""last_name"" is empty.",missing@example.com,Missing',
+    )
   })
 
-  it('escapes commas, quotes and line breaks', () => {
+  it('escapes commas, quotes and line breaks in classification and source values', () => {
     const csv = rejectsCsv([
       {
         line: 1,
         action: 'skip',
         reason: 'bad_date',
         message: 'Bad value, with "quotes"\nand a newline.',
+        source: {
+          email: 'bad@example.com',
+          notes: 'Comma, "quote"\nnewline',
+        },
       },
     ])
 
     expect(csv).toContain(
-      '1,skip,bad_date,"Bad value, with ""quotes""\nand a newline."',
+      '1,skip,bad_date,"Bad value, with ""quotes""\nand a newline.",bad@example.com,"Comma, ""quote""\nnewline"',
     )
   })
 })

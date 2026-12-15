@@ -54,6 +54,10 @@ final class RowValidatorTest extends TestCase
         self::assertSame('student', $enrolment->role);
         self::assertSame('active', $enrolment->status);
         self::assertSame('UTC', $enrolment->startsAtUtc->getTimezone()->getName());
+        self::assertSame(
+            ' JOHN@EXAMPLE.COM ',
+            $result->sourceRow['email']
+        );
     }
 
     public function test_invalid_email_is_rejected(): void
@@ -64,6 +68,7 @@ final class RowValidatorTest extends TestCase
 
         self::assertFalse($result->isValid());
         self::assertSame('invalid_email', $result->reason);
+        self::assertSame('invalid-email', $result->sourceRow['email']);
     }
 
     public function test_missing_required_field_is_rejected(): void

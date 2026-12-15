@@ -274,6 +274,55 @@ final class PreviewStore
     }
 
     /**
+     * Load a stored preview for read-only access.
+     *
+     * @return array{
+     *     path: string,
+     *     metadata: array<string, mixed>
+     * }
+     */
+    public function load(string $token): array
+    {
+        $this->validateToken($token);
+        $metadata = $this->readMetadata($token);
+
+        $expiresAt = new \DateTimeImmutable($metadata['expires_at']);
+
+        if ($expiresAt <= new \DateTimeImmutable('now', new \DateTimeZone('UTC'))) {
+            throw new PreviewException(
+                'This preview has expired. Upload the CSV again.',
+                410
+            );
+        }
+
+        $csvPath = $this->csvPath($token);
+
+        if (!is_file($csvPath) || !is_readable($csvPath)) {
+            throw new PreviewException(
+                'The preview CSV file is missing.',
+                404
+            );
+        }
+
+        $actualHash = hash_file('sha256', $csvPath);
+
+        if (
+            $actualHash === false
+            || !hash_equals($metadata['sha256'], $actualHash)
+        ) {
+            throw new PreviewException(
+                'The preview CSV file has changed. Upload it again.',
+                409
+            );
+        }
+
+        return [
+            'path' => $csvPath,
+            'metadata' => $metadata,
+        ];
+    }
+
+    /**
      * Mark a successfully applied preview.
      *
      * @param resource $lock

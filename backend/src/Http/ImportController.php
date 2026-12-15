@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http;
 
 use App\Core\ImportServiceFactory;
+use App\Core\RejectsCsv;
 use PDO;
 
 final class ImportController
@@ -104,6 +105,20 @@ final class ImportController
         } finally {
             $this->previewStore->release($claim['lock']);
         }
+    }
+
+    public function rejects(PDO $pdo, string $token): void
+    {
+        $stored = $this->previewStore->load($token);
+        $service = ImportServiceFactory::create();
+        $results = $service->preview($pdo, $stored['path']);
+
+        JsonResponse::sendCsv(
+            'rejects.csv',
+            static function ($output) use ($results): void {
+                RejectsCsv::write($results, $output);
+            }
+        );
     }
 
     private function uploadErrorMessage(int $error): string

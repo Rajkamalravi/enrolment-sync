@@ -56,6 +56,7 @@ final class JsonResponse
                     'action' => $result->action,
                     'reason' => $result->reason,
                     'message' => $result->message,
+                    'source' => $result->inFileResult->validation->sourceRow,
                 ];
 
                 if (!$first) {
@@ -124,6 +125,7 @@ final class JsonResponse
                     'action' => $result->action,
                     'reason' => $result->reason,
                     'message' => $result->message,
+                    'source' => $result->inFileResult->validation->sourceRow,
                 ];
 
                 if (!$first) {
@@ -164,6 +166,49 @@ final class JsonResponse
                 if (stream_copy_to_stream($stream, $output) === false) {
                     throw new RuntimeException(
                         'Unable to send import response.'
+                    );
+                }
+            } finally {
+                fclose($output);
+            }
+        } finally {
+            fclose($stream);
+        }
+    }
+
+    /**
+     * @param callable(resource): void $write
+     */
+    public static function sendCsv(string $filename, callable $write): void
+    {
+        $stream = fopen('php://temp/maxmemory:2097152', 'w+b');
+
+        if ($stream === false) {
+            throw new RuntimeException('Unable to create CSV response stream.');
+        }
+
+        try {
+            $write($stream);
+            rewind($stream);
+
+            http_response_code(200);
+            header('Content-Type: text/csv; charset=utf-8');
+            header(
+                'Content-Disposition: attachment; filename="' . $filename . '"'
+            );
+
+            $output = fopen('php://output', 'wb');
+
+            if ($output === false) {
+                throw new RuntimeException(
+                    'Unable to open HTTP response output.'
+                );
+            }
+
+            try {
+                if (stream_copy_to_stream($stream, $output) === false) {
+                    throw new RuntimeException(
+                        'Unable to send CSV response.'
                     );
                 }
             } finally {

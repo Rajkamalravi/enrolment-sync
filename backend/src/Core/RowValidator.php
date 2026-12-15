@@ -45,7 +45,7 @@ final class RowValidator
         foreach ($required as $field => $value) {
             if ($value === '') {
                 return $this->invalid(
-                    $row->line,
+                    $row,
                     'missing_field',
                     "Required field '{$field}' is empty."
                 );
@@ -54,7 +54,7 @@ final class RowValidator
 
         if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             return $this->invalid(
-                $row->line,
+                $row,
                 'invalid_email',
                 'Invalid email address.'
             );
@@ -62,7 +62,7 @@ final class RowValidator
 
         if (!in_array($role, self::ROLES, true)) {
             return $this->invalid(
-                $row->line,
+                $row,
                 'missing_field',
                 'Unsupported role value.'
             );
@@ -70,7 +70,7 @@ final class RowValidator
 
         if (!in_array($status, self::STATUSES, true)) {
             return $this->invalid(
-                $row->line,
+                $row,
                 'missing_field',
                 'Unsupported status value.'
             );
@@ -94,7 +94,7 @@ final class RowValidator
             $sourceUpdatedAt === null
         ) {
             return $this->invalid(
-                $row->line,
+                $row,
                 'bad_date',
                 'One or more timestamps are invalid.'
             );
@@ -102,7 +102,7 @@ final class RowValidator
 
         if ($endsAt < $startsAt) {
             return $this->invalid(
-                $row->line,
+                $row,
                 'ends_before_start',
                 'End date cannot be earlier than start date.'
             );
@@ -123,7 +123,8 @@ final class RowValidator
                 sourceUpdatedAtUtc: $sourceUpdatedAt,
             ),
             reason: 'ok',
-            message: 'Row is valid.'
+            message: 'Row is valid.',
+            sourceRow: $row->values
         );
     }
 
@@ -137,15 +138,16 @@ final class RowValidator
     }
 
     private function invalid(
-        int $line,
+        CsvRow $row,
         string $reason,
         string $message
     ): ValidationResult {
         return new ValidationResult(
-            line: $line,
+            line: $row->line,
             enrolment: null,
             reason: $reason,
-            message: $message
+            message: $message,
+            sourceRow: $row->values
         );
     }
 }

@@ -47,6 +47,25 @@ try {
     }
 
     if (
+        $method === 'GET'
+        && is_string($path)
+        && preg_match(
+            '#\A/api/imports/([a-f0-9]{64})/rejects\z#',
+            $path,
+            $matches
+        ) === 1
+    ) {
+        $pdo = ConnectionFactory::create();
+
+        $controller->rejects(
+            $pdo,
+            $matches[1]
+        );
+
+        return;
+    }
+
+    if (
         $method === 'POST'
         && is_string($path)
         && preg_match(

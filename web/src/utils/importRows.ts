@@ -93,6 +93,7 @@ export function filterRows(
       row.reason,
       reasonLabel(row.reason),
       row.message,
+      ...Object.values(row.source ?? {}),
     ]
       .join(' ')
       .toLowerCase()
@@ -142,10 +143,26 @@ function escapeCsvValue(value: string | number): string {
 }
 
 export function rejectsCsv(rows: readonly ImportRow[]): string {
-  const header = ['line', 'action', 'reason', 'message']
+  const sourceColumns: string[] = []
+
+  for (const row of rows) {
+    for (const column of Object.keys(row.source ?? {})) {
+      if (!sourceColumns.includes(column)) {
+        sourceColumns.push(column)
+      }
+    }
+  }
+
+  const header = ['line', 'action', 'reason', 'message', ...sourceColumns]
   const records = rows
     .filter(isRejectRow)
-    .map((row) => [row.line, row.action, row.reason, row.message])
+    .map((row) => [
+      row.line,
+      row.action,
+      row.reason,
+      row.message,
+      ...sourceColumns.map((column) => row.source?.[column] ?? ''),
+    ])
 
   const lines = [header, ...records].map((record) =>
     record.map(escapeCsvValue).join(','),
