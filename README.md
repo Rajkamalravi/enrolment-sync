@@ -162,6 +162,56 @@ row columns.
 Preview tokens expire after one hour and can only be applied once. Applying the
 same file again is idempotent.
 
+## MCP server
+
+The backend includes a stdio MCP server at
+[`backend/bin/mcp`](backend/bin/mcp), backed by
+[`EnrolmentSyncMcpHandlers`](backend/src/Mcp/EnrolmentSyncMcpHandlers.php).
+It exposes three tools:
+
+| Tool | Input | Purpose |
+|---|---|---|
+| `health_check` | none | Check whether the MCP server is running |
+| `preview_import` | `csv_content` | Validate and diff a CSV without applying changes; returns a preview token |
+| `apply_import` | `token` | Apply the import using a preview token |
+
+Start the MCP server:
+
+```powershell
+docker compose exec api php bin/mcp
+```
+
+Inspect it with the MCP Inspector:
+
+```powershell
+npx -y @modelcontextprotocol/inspector
+```
+
+List available tools via the CLI:
+
+```powershell
+npx -y @modelcontextprotocol/inspector --cli docker compose exec -T api php /app/bin/mcp --method tools/list
+```
+
+Expected: `health_check` (along with `preview_import` and `apply_import`).
+
+Execute the tool:
+
+```powershell
+npx -y @modelcontextprotocol/inspector --cli docker compose exec -T api php /app/bin/mcp --method tools/call --tool-name health_check
+```
+
+Expected: `Enrolment Sync MCP server is running.`
+
+To call `preview_import` from the MCP Inspector, copy a JSON payload to the
+clipboard:
+
+```powershell
+$csv = Get-Content .\backend\sample\enrolments_sample.csv -Raw
+$payload = @{ csv_content = $csv } | ConvertTo-Json -Compress
+Set-Clipboard -Value $payload
+```
+
 ## Configuration
 
 Database settings are read from environment variables:
