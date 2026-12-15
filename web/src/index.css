@@ -898,11 +898,39 @@ code {
 }
 
 .preview-meta__token {
+  display: block;
+  max-width: 13ch;
   padding: 2px 7px;
+  border: 1px solid transparent;
   border-radius: 5px;
   background: var(--surface-muted);
   color: var(--text-muted);
+  font-family: var(--font-mono);
   font-size: 0.75rem;
+  line-height: 1.45;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: copy;
+  transition:
+    max-width 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.preview-meta__token:hover,
+.preview-meta__token:focus-visible {
+  max-width: 34ch;
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  outline: none;
 }
 
 .preview-meta__expiry {

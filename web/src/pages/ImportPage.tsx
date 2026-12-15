@@ -106,9 +106,11 @@ export function ImportPage() {
   const [pageSize, setPageSize] = useState(25)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [apiStatus, setApiStatus] = useState<ApiStatus>('checking')
+  const [tokenCopied, setTokenCopied] = useState(false)
 
   const previewAbortRef = useRef<AbortController | null>(null)
   const applyAbortRef = useRef<AbortController | null>(null)
+  const copyResetRef = useRef<number | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -128,6 +130,10 @@ export function ImportPage() {
     () => () => {
       previewAbortRef.current?.abort()
       applyAbortRef.current?.abort()
+
+      if (copyResetRef.current !== null) {
+        window.clearTimeout(copyResetRef.current)
+      }
     },
     [],
   )
@@ -174,6 +180,7 @@ export function ImportPage() {
     setFilters(DEFAULT_FILTERS)
     setPage(1)
     setConfirmOpen(false)
+    setTokenCopied(false)
   }
 
   function handleFileSelected(selectedFile: File) {
@@ -197,6 +204,7 @@ export function ImportPage() {
     setPage(1)
     setPhase('idle')
     setConfirmOpen(false)
+    setTokenCopied(false)
   }
 
   async function handlePreview() {
@@ -215,6 +223,7 @@ export function ImportPage() {
     setFilters(DEFAULT_FILTERS)
     setPage(1)
     setPhase('previewing')
+    setTokenCopied(false)
 
     try {
       const response = await previewImport(file, controller.signal)
@@ -232,6 +241,46 @@ export function ImportPage() {
       if (previewAbortRef.current === controller) {
         previewAbortRef.current = null
       }
+    }
+  }
+
+  async function handleCopyToken(token: string) {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(token)
+      } else {
+        const textarea = document.createElement('textarea')
+        textarea.value = token
+        textarea.setAttribute('readonly', '')
+        textarea.style.position = 'fixed'
+        textarea.style.opacity = '0'
+        document.body.appendChild(textarea)
+        textarea.select()
+
+        const copied = document.execCommand('copy')
+        textarea.remove()
+
+        if (!copied) {
+          throw new Error('Copy command failed.')
+        }
+      }
+
+      setTokenCopied(true)
+
+      if (copyResetRef.current !== null) {
+        window.clearTimeout(copyResetRef.current)
+      }
+
+      copyResetRef.current = window.setTimeout(() => {
+        setTokenCopied(false)
+        copyResetRef.current = null
+      }, 2000)
+    } catch {
+      setError(
+        new ApiError(
+          'Could not copy the preview token. Select the text and copy it manually.',
+        ),
+      )
     }
   }
 
@@ -419,11 +468,19 @@ export function ImportPage() {
               </div>
               <div className="preview-meta">
                 <span className="preview-meta__label">Preview token</span>
-                <code className="preview-meta__token">
-                  {preview.token.slice(0, 12)}…
-                </code>
-                <span className="preview-meta__expiry">
-                  Expires {formatDateTime(preview.expires_at)}
+                <button
+                  type="button"
+                  className="preview-meta__token"
+                  onClick={() => void handleCopyToken(preview.token)}
+                  title="Hover to reveal the full token. Click to copy."
+                  aria-label={`Preview token: ${preview.token}. Click to copy.`}
+                >
+                  {preview.token}
+                </button>
+                <span className="preview-meta__expiry" aria-live="polite">
+                  {tokenCopied
+                    ? 'Copied to clipboard'
+                    : `Expires ${formatDateTime(preview.expires_at)}`}
                 </span>
               </div>
             </div>
